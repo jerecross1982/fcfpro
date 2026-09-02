@@ -31,10 +31,21 @@ const OIL_COMPANIES = [
   { ticker:"CNQ",   name:"Canadian Natural Res.", etfs:["OIL"],  commodity:"oil", type:"oil_producer",
     oilProd:1224, gasProd:2615, opCostBoe:11.84, royaltyRate:0.17,
     gaM:458, exploM:200, daM:5478, taxRate:0.23, capex:4536, shares:2062, price:51.81, netDebtM: 10500, hedge:{pct:0, note:"Q2'26: net debt C$14.53B (~US$10.5B); operating capex guide C$5.99B unchanged (total incl. Peace River bolt-on acquisition C$7.64B); ~1% of gas fixed-price swap only, essentially unhedged oil"} },
-  // EXE: Expand Energy (fmr Chesapeake); Haynesville+Marcellus; ~3,700 MMcf/day gas
-  //      Primarily gas; NGLs ~40K bbl/d from Marcellus wet gas windows; ~3K bbl/d residual oil
-  // ⟳ Q1-2026 refresh (Jul 2026): oil 3→15, ngl 40→72, gas 3700→6975, D&A 2000→2850, capex 1200→2850, sh 148→240, px 102→88.58, netDebt 2000→2805. [Q1 2026 (period ended Mar 31 2026), reported Apr 28 2026; src globenewswire.com]
-  // ⟳ Q2-2026 refresh (Sep 2026): D&A 2500→5088 (confirmed via primary 8-K, longstanding gap not a new development), sh 290→281, px 180→203.16; hedge 0%→real put+collar program disclosed (oil puts ~60% floor-only no cap, gas collars ~60%). [Q2 2026 (period ended Jun 30 2026), 8-K filed Aug 3 2026; src sec.gov]
+  // FANG: Diamondback Energy; Permian Basin (Midland+Delaware) major oil producer
+  // ⚠ Deep-dive audit finding (Sep 2026): this record had NO Q1-2026 refresh comment of its own — a
+  //   misplaced "EXE:" header + Q1 delta comment (belonging to Expand Energy, describing a small-oil/
+  //   big-gas profile totally unlike Diamondback) was sitting here instead, apparently from a batch-1
+  //   editing slip since FANG and EXE were adjacent in the same batch. Moved that comment to sit above
+  //   EXE's own record where it belongs. FANG's current fields were independently re-verified fresh
+  //   against Diamondback's actual Q2 2026 (period ended Jun 30 2026) results (globenewswire.com /
+  //   sec.gov 8-K): oil 525 confirmed exact (525,176 bbl/d); capex 3900 confirmed (FY26 guidance);
+  //   shares 281 confirmed exact (281.2M diluted wtd-avg); netDebtM 12300 confirmed exact ($12,304M).
+  //   nglProd 250 is ~3% low vs. actual ~257.5 Mbbl/d (250×91/3=~22.75Mbbl total vs 23,436Mbbl actual;
+  //   immaterial, left as-is). opCostBoe:7 matches Diamondback's LOE+GP&T (~$7.18/boe) but NOT their
+  //   headline "total cash operating cost" of $10.96/boe (which folds in production/ad-valorem taxes +
+  //   cash G&A); royaltyRate:0.20 here is unusually high for FANG's real royalty burden and may already
+  //   be absorbing that production-tax gap as a blended rate — changing opCostBoe alone risks double-
+  //   counting; flagging for a follow-up pass rather than guessing at the split.
   { ticker:"FANG",  name:"Diamondback Energy",     etfs:["OIL"],  commodity:"oil", type:"oil_producer",
     oilProd:525, nglProd:250, nglRatio:0.35, gasProd:1400, opCostBoe:7, royaltyRate:0.20,
     gaM:200, exploM:50, daM:5088, taxRate:0.21, capex:3900, shares:281, price:203.16, netDebtM:12300, hedge:{pct:60, oilPct:60, oilFloor:51, oilCeil:500, gasPct:60, gasFloor:2.87, gasCeil:6.36, note:"Q2'26: net debt $12.3B; long puts on crude (floor-only, no cap; WTI Cushing $50.00-52.57 through Q3'27) ~60% of oil; costless gas collars $2.87-6.36 ~60% of gas"} },
@@ -46,6 +57,9 @@ const OIL_COMPANIES = [
   { ticker:"EOG",   name:"EOG Resources",             etfs:["OIL"],  commodity:"oil", type:"oil_producer",
     oilProd:548, nglProd:340, nglRatio:0.35, gasProd:3040, opCostBoe:9, royaltyRate:0.18,
     gaM:860, exploM:100, daM:4850, taxRate:0.23, capex:6500, shares:529, price:148, netDebtM:3000, hedge:{pct:0, note:"Q2'26: net debt ~$3.0B, cash $4.9B; oil essentially unhedged; minor NatGas swap/collar (~450+70 MMBtu/d, $3.71-$4.23) and NGL swaps (ethane/propane) covering small share of gas/NGL volumes"} },
+  // EXE: Expand Energy (fmr Chesapeake); Haynesville+Marcellus; ~3,700 MMcf/day gas
+  //      Primarily gas; NGLs ~40K bbl/d from Marcellus wet gas windows; ~3K bbl/d residual oil
+  // ⟳ Q1-2026 refresh (Jul 2026): oil 3→15, ngl 40→72, gas 3700→6975, D&A 2000→2850, capex 1200→2850, sh 148→240, px 102→88.58, netDebt 2000→2805. [Q1 2026 (period ended Mar 31 2026), reported Apr 28 2026; src globenewswire.com] [relocated Sep 2026 — was misplaced above FANG's record in a batch-1 editing slip; see FANG's comment]
   // ⟳ Q2-2026 refresh (Sep 2026): oil 15→14, ngl 70→83, sh 240→238, px 88.58→99.81. ⚠ gas hedge book confirmed still ~66% for 2026 but structure is actually a mix of swaps + 3-way collars + 2-way collars (not a single collar); small new oil hedge appeared (0→nonzero notional). Exact strikes NOT reliably verifiable this pass (10-Q discloses notional/fair value only, no strikes; PDF slide extraction gave inconsistent numbers) — gasFloor/gasCeil left as prior best estimate pending manual verification against the investor deck. opCostBoe also not a single disclosed line item; kept as-is. [Q2 2026 (period ended Jun 30 2026), reported Jul 28 2026; src sec.gov 10-Q]
   { ticker:"EXE",   name:"Expand Energy",         etfs:["OIL"],  commodity:"oil", type:"oil_producer",
     oilProd:14, nglProd:83, nglRatio:0.35, gasProd:6900, opCostBoe:6, royaltyRate:0.15,
@@ -78,10 +92,23 @@ const OIL_COMPANIES = [
   //       Unique: midstream moat through San Mateo JV adds meaningful FCF floor
   // ⟳ Q1-2026 refresh (Jul 2026): oil 122→124, opex 6.5→6.55, D&A 1800→1220, capex 1350→1500, sh 125→124, px 55→53.8, netDebt 3500→3439. [Q1 2026 (period ended Mar 31 2026), reported May 6 2026; src businesswire.com]
   // ⟳ Q2-2026 refresh (Sep 2026): G&A 290→163, San Mateo fixedRevM 360→309 (Cardinal Midstream JV closed 7/31/26, not yet reflected), px 53.8→52.60. Core oil/gas collar strikes (52.75-66.36 / 3.50-6.70) confirmed unchanged via 10-Q Note 8; new added layers: sold call caps oil upside at $100 on ~equal volume, 2027 oil collar $55-76, Waha/HSC gas basis swaps — not folded into single floor/ceiling fields, see note. [Q2 2026 (period ended Jun 30 2026), reported Aug 5 2026; src sec.gov 10-Q]
+  // ⚠ Deep-dive audit fix (Sep 2026): removed nglProd entirely — this was a structural bug, not a
+  //   stale number. Matador does NOT report NGL as a separate volume stream at all; their own filing
+  //   language folds NGL economic value into the wellhead "natural gas" price/volume they disclose
+  //   (oil + natural gas only, two streams). The nglProd:40 field was double-counting production
+  //   already embedded in gasProd, overstating total company boe/d by ~21% (261k modeled vs 215.6k
+  //   actual) and inflating FCF/share accordingly. This traces back to the original baseline entry
+  //   (pre-dating this file's Q2'26 audit), whose own header comment — "122K oil + 40K NGL + 540
+  //   MMcf/d gas" — doesn't even sum to its own stated 212K boe/d total, a sign the NGL split was
+  //   fabricated rather than sourced. oil/gas updated to actual Q2'26 (126.1 Mbbl/d oil, 537.1 MMcf/d
+  //   gas = 215.6k boe/d total, ties to the disclosed figure almost exactly). capex:1675 vs the Q1
+  //   comment's documented ending value of 1500 remains unexplained by any later comment — flagging,
+  //   not correcting, since I don't have a sourced replacement figure this pass. [Q2 2026 (period
+  //   ended Jun 30 2026), 8-K Exhibit 99.1 filed Aug 5 2026; src sec.gov]
   { ticker:"MTDR",  name:"Matador Resources",      etfs:["OIL"],  commodity:"oil", type:"oil_producer",
-    oilProd:128.3, nglProd:40, nglRatio:0.35, gasProd:556, opCostBoe:6.55, royaltyRate:0.22,
+    oilProd:126.1, gasProd:537.1, opCostBoe:6.55, royaltyRate:0.22,
     fixedRevM:309,
-    gaM:163, exploM:25, daM:1220, taxRate:0.21, capex:1675, shares:124, price:52.60, netDebtM: 4190, hedge:{pct:44, oilPct:56, oilFloor:52.75, oilCeil:66.36, gasPct:29, gasFloor:3.5, gasCeil:6.7, note:"Q2'26: net debt $4.19B exact; core WTI collar 52.75-66.36 + HH collar 3.50-6.70 confirmed unchanged for H2'26; NEW: sold call caps oil upside at $100 on ~12.2M bbl, 2027 oil collar $55-76, Waha/HSC gas basis swaps added; derived coverage oil ~52%/gas ~27% of H2 guide"} },
+    gaM:163, exploM:25, daM:1220, taxRate:0.21, capex:1675, shares:124, price:52.60, netDebtM: 4190, hedge:{pct:44, oilPct:56, oilFloor:52.75, oilCeil:66.36, gasPct:29, gasFloor:3.5, gasCeil:6.7, note:"Q2'26: net debt $4.19B exact; core WTI collar 52.75-66.36 + HH collar 3.50-6.70 confirmed unchanged for H2'26; NEW: sold call caps oil upside at $100 on ~12.2M bbl, 2027 oil collar $55-76, Waha/HSC gas basis swaps added; derived coverage oil ~52%/gas ~27% of H2 guide; capex not independently re-verified this pass, flagged in comment above"} },
 
   // MGY: Magnolia Oil & Gas; Eagle Ford + Austin Chalk, Karnes + Giddings South Texas
   //      2026E ~110K boe/d: 43K oil + 12K NGL + 330 MMcf/d gas (Austin Chalk very gas-heavy)
@@ -121,9 +148,10 @@ const OIL_COMPANIES = [
   //      opCostBoe $17/boe (mid of $16-18 guidance; down from $20); AB royalty 17%
   // ⟳ Q1-2026 refresh (Jul 2026): oil 72→51, ngl 25→4, gas 189→35, opex 17→10, roy 0.17→0.15, G&A 80→64, explo 20→2, D&A 700→356, capex 700→450, sh 570→731, px 3.84→4.29, netDebt 1500→-426. [Q1 2026 (period ended Mar 31 2026), reported May 7 2026; src sec.gov]
   // ⟳ Q2-2026 refresh (Sep 2026): gas 47→49.5, px 4.29→4.37; confirmed ZERO outright WTI price hedges remain (only WTI-WCS/MSW basis-differential swaps, which don't fix outright price); one small new gas collar found (~5% of gas, $4.00-5.10). ⚠ Baytex divested its entire Eagle Ford TX segment in Q4 2025 (discontinued ops) — now Canada-only (Peace River/Lloydminster heavy oil + Viking/Duvernay light oil); header description is stale. [Q2 2026 (period ended Jun 30 2026), reported Jul 30 2026; src sec.gov 6-K]
+  // ⟳ Deep-dive audit fix (Sep 2026): opex 14→10.0, capex 625→450, netDebt -566→-408, sh 731→721 — the Q2 refresh above never re-derived these off the primary MD&A and had picked up raw CAD figures (opCostBoe $13.86, capex guide C$625M, net cash C$566M, per the MD&A's own "amounts in Canadian dollars unless otherwise stated" disclosure) without the file's own C$1.00=US$0.72 conversion, while revenue is computed from USD WTI/HH sliders — a real currency-basis mismatch, not just a rounding gap. Shares tightened to the Q2 weighted-average (721M) vs period-end (708.9M). [Q2 2026 (period ended Jun 30 2026), reported Jul 30 2026; src sec.gov 6-K / MD&A]
   { ticker:"BTE",   name:"Baytex Energy",         etfs:["OIL"],  commodity:"oil", type:"oil_producer",
-    oilProd:58, nglProd:4.5, nglRatio:0.40, gasProd:49.5, opCostBoe:14, royaltyRate:0.15,
-    gaM:64, exploM:2, daM:356, taxRate:0.25, capex:625, shares:731, price:4.37, netDebtM: -566, hedge:{pct:0, gasPct:5, gasFloor:4.00, gasCeil:5.10, note:"Q2'26: net cash C$566M; zero outright WTI price hedges (only basis-differential swaps, WTI-WCS/MSW); small gas collar $4.00-5.10 on ~5% of gas; Eagle Ford TX segment divested Q4'25, now Canada-only"} },
+    oilProd:58, nglProd:4.5, nglRatio:0.40, gasProd:49.5, opCostBoe:10.0, royaltyRate:0.15,
+    gaM:64, exploM:2, daM:356, taxRate:0.25, capex:450, shares:721, price:4.37, netDebtM: -408, hedge:{pct:0, gasPct:5, gasFloor:4.00, gasCeil:5.10, note:"Q2'26: net cash C$566M (~US$408M); zero outright WTI price hedges (only basis-differential swaps, WTI-WCS/MSW); small gas collar $4.00-5.10 on ~5% of gas; Eagle Ford TX segment divested Q4'25, now Canada-only. opCostBoe/capex/netDebtM converted from CAD-as-reported (was raw CAD mislabeled USD)."} },
   // AETUF: ARC Resources (ARX:TSX); Montney NE-BC; ~65 Mbbls/day oil+NGL + 1,750 MMcf/day gas
   // ⟳ Q1-2026 refresh (Jul 2026): oil 65→160, gas 1225→1057, capex 1500→1332, sh 550→566, px 18.54→23.06, netDebt 500→2088. [Q1 2026 (period ended Mar 31 2026), reported Apr 28 2026; src arcresources.com]
   // ⟳ Q2-2026 refresh (Sep 2026): G&A 200→147 (clean run-rate; actual reported G&A ~$250M inflated by one-time Shell-deal transaction costs/SBC acceleration — excluded), capex 1850→1341 (currency-basis correction: CAD guidance $1.8-1.9B unchanged, old value was raw CAD mislabeled USD), px 23.06→24.53. ⚠ Gas hedge floor/ceiling left unchanged — disclosed strikes are in CAD$/GJ and a clean Mcf/USD conversion didn't reconcile with prior values; needs manual verification. ARC is being acquired by Shell (approved, expected close Q3 2026) — standalone assumptions may become moot. [Q2 2026 (period ended Jun 30 2026), reported Jul 30 2026; src arcresources.com]
@@ -389,7 +417,7 @@ const OIL_COMPANIES = [
   // ⟳ Q2-2026 refresh (Sep 2026): netDebt -9→-6.5, px 9.32→10.50. Production/capex/opex/royalty/G&A all confirmed within threshold. D&A could not be independently verified this pass (PDF extraction failed) — left unchanged. [Q2 2026 (period ended Jun 30 2026), reported Jul 23 2026; src headwaterexp.com]
   { ticker:"CDDRF", name:"Headwater Exploration",    etfs:["OILJ"], commodity:"oil", type:"oil_producer",
     oilProd:23.5, nglProd:0.1, nglRatio:0.30, gasProd:8.0, opCostBoe:13.95, royaltyRate:0.202,
-    gaM:10, exploM:5, daM:91, taxRate:0.23, capex:180, shares:238, price:10.50, netDebtM: -6.5, hedge:{pct:5, note:"Q2'26: net cash C$9M; record 24.6k boe/d; FY guide 25k; CapEx development C$250M; McCully gas seasonal hedge mostly expired, Clearwater/Grand Rapids heavy oil essentially unhedged"} },
+    gaM:10, exploM:5, daM:91, taxRate:0.23, capex:180, shares:238, price:10.50, netDebtM: -6.5, hedge:{pct:0, note:"Q2'26: net cash C$9M; record 24.6k boe/d; FY guide 25k; CapEx development C$250M; McCully gas seasonal hedge mostly expired, Clearwater/Grand Rapids heavy oil essentially unhedged (prior pct:5 was a no-op anyway — no oilPct/gasPct set — corrected to 0 to match the note's own 'essentially unhedged' language)"} },
 
   // SPGYF: Whitecap Resources (WCP:TSX); Montney/Duvernay/conventional; Veren merger closed May 2025
   //        2025E avg ~297K boe/d (63% liquids): Montney/Duvernay condensate + SK/AB light + Peace River heavy
