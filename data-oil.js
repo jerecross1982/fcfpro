@@ -41,13 +41,21 @@ const OIL_COMPANIES = [
   //   sec.gov 8-K): oil 525 confirmed exact (525,176 bbl/d); capex 3900 confirmed (FY26 guidance);
   //   shares 281 confirmed exact (281.2M diluted wtd-avg); netDebtM 12300 confirmed exact ($12,304M).
   //   nglProd 250 is ~3% low vs. actual ~257.5 Mbbl/d (250×91/3=~22.75Mbbl total vs 23,436Mbbl actual;
-  //   immaterial, left as-is). opCostBoe:7 matches Diamondback's LOE+GP&T (~$7.18/boe) but NOT their
-  //   headline "total cash operating cost" of $10.96/boe (which folds in production/ad-valorem taxes +
-  //   cash G&A); royaltyRate:0.20 here is unusually high for FANG's real royalty burden and may already
-  //   be absorbing that production-tax gap as a blended rate — changing opCostBoe alone risks double-
-  //   counting; flagging for a follow-up pass rather than guessing at the split.
+  //   immaterial, left as-is).
+  // ⟳ Follow-up research (Sep 2026), opex/royalty reconciled: Diamondback's Q2'26 10-Q gives an exact
+  //   cost table — LOE $5.96 + GP&T $1.22 = $7.18/boe (opCostBoe 7→7.18); production/ad-valorem taxes
+  //   $3.26/boe SEPARATELY, with no field of their own in this model. At Q2's realized $51.68/boe that's
+  //   6.31% of revenue, which compounds with (not simply adds to) the royalty burden: blended rate =
+  //   1-(1-0.20)×(1-0.0631) = 25.0% (royaltyRate 0.20→0.25). ⚠ Cash G&A ($0.52/boe) is still not
+  //   captured by opCostBoe or royaltyRate under this two-field design — small, not fixed this pass.
+  //   ⚠ Bigger open question, NOT resolved here: Diamondback's own disclosed production (which oilProd
+  //   here matches almost exactly) is reported net-of-royalty (NRI basis) per their 10-Q, meaning
+  //   applying royaltyRate on top of it could be double-counting the royalty deduction entirely —
+  //   a much bigger, structural question than this pass's opex/tax fix, and one that likely applies
+  //   file-wide (not FANG-specific), so deliberately NOT acted on here pending a dedicated review of
+  //   how production is sourced across all 49 oil records. [src sec.gov 10-Q + earnings release, Aug 3 2026]
   { ticker:"FANG",  name:"Diamondback Energy",     etfs:["OIL"],  commodity:"oil", type:"oil_producer",
-    oilProd:525, nglProd:250, nglRatio:0.35, gasProd:1400, opCostBoe:7, royaltyRate:0.20,
+    oilProd:525, nglProd:250, nglRatio:0.35, gasProd:1400, opCostBoe:7.18, royaltyRate:0.25,
     gaM:200, exploM:50, daM:5088, taxRate:0.21, capex:3900, shares:281, price:203.16, netDebtM:12300, hedge:{pct:60, oilPct:60, oilFloor:51, oilCeil:500, gasPct:60, gasFloor:2.87, gasCeil:6.36, note:"Q2'26: net debt $12.3B; long puts on crude (floor-only, no cap; WTI Cushing $50.00-52.57 through Q3'27) ~60% of oil; costless gas collars $2.87-6.36 ~60% of gas"} },
   // ⟳ Q2-2026 refresh (Sep 2026): oil 1200→1107, gas 5800→6348, G&A 800→1092, D&A 6000→10364, capex 14000→13000, sh 2800→2439, px 28→44, netDebt 12000→8693. [Q2 2026 (period ended Jun 30 2026), reported Jul 22 2026; src equinor.com / SEC 6-K]
   { ticker:"EQNR", name:"Equinor",                 etfs:["OIL"],  commodity:"oil", type:"oil_producer",
@@ -105,6 +113,10 @@ const OIL_COMPANIES = [
   //   comment's documented ending value of 1500 remains unexplained by any later comment — flagging,
   //   not correcting, since I don't have a sourced replacement figure this pass. [Q2 2026 (period
   //   ended Jun 30 2026), 8-K Exhibit 99.1 filed Aug 5 2026; src sec.gov]
+  // ⟳ Follow-up research (Sep 2026): capex 1675 CONFIRMED CORRECT — exact midpoint of Matador's own
+  //   updated FY2026 guidance range ($1.625-1.725B) issued in the same Aug 5 2026 8-K, which already
+  //   includes the Cardinal Midstream JV (closed Jul 31 2026). Not an undocumented error, just an
+  //   undocumented (now documented) update. [src sec.gov 8-K Ex 99.1, Aug 5 2026]
   { ticker:"MTDR",  name:"Matador Resources",      etfs:["OIL"],  commodity:"oil", type:"oil_producer",
     oilProd:126.1, gasProd:537.1, opCostBoe:6.55, royaltyRate:0.22,
     fixedRevM:309,
@@ -345,6 +357,13 @@ const OIL_COMPANIES = [
   //        2026E ~12,362 boe/d (12,325-12,400 mid); ~12K bbl/d oil + 2.2 MMcf/d gas
   // ⟳ Q1-2026 refresh (Jul 2026): oil 9.6→7.2, gas 1.5→17.5, G&A 10→12, capex 50→94, sh 85→93.8, px 2→3.12, netDebt 50→107. [Q1 2026 (period ended Mar 31 2026), reported May 11 2026; src boereport.com]
   // ⟳ Q2-2026 refresh (Sep 2026): G&A 25→14.5, D&A 200→142 (both previously overstated), sh 202.6→205.1, px 8.33→9.04; hedge book confirmed as a laddered swap program (not a collar) — near-term oil swap ~$61.63 matches prior model almost exactly, gas swap converted from CA$/GJ (~$2.1, approximate — flag for verification). [Q2 2026 (period ended Jun 30 2026), reported Jul 29 2026; src spartandeltacorp.com]
+  // ⟳ Follow-up research (Sep 2026): oil 121→178(gas)/12(oil) CONFIRMED CORRECT, not undocumented drift.
+  //   These are Spartan Delta's own raised FY2026 AVERAGE production guidance (178 MMcf/d gas, 12.2
+  //   Mbbl/d oil+condensate; guidance itself was just raised from 173 MMcf/d) issued in the same Jul 29
+  //   2026 release as the Q2-2026 refresh above — not the Q2 quarterly actual (which ran gas 182.6
+  //   MMcf/d, oil+condensate ~10.3 Mbbl/d that specific quarter). Model uses full-year guidance
+  //   consistent with this file's general convention; documenting the source now since the prior
+  //   comment never captured why oil/gas moved off the Q1 ending values. [src newswire.ca / boereport.com, Jul 29 2026]
   { ticker:"DALXF", name:"Spartan Delta",         etfs:["OILJ"], commodity:"oil", type:"oil_producer",
     oilProd:12, gasProd:178, opCostBoe:6, royaltyRate:0.12,
     gaM:14.5, exploM:8, daM:142, taxRate:0.23, capex:550, shares:205.1, price:9.04, netDebtM: 217, hedge:{pct:50, oilPct:56, oilFloor:61.63, oilCeil:61.63, gasPct:41, gasFloor:2.1, gasCeil:2.1, note:"Q2'26: net debt C$300M (~US$217); FY guide capex C$525-575M unchanged; hedge book is a rolling swap ladder Q3'26-Q4'28 (not a collar) — no company-disclosed single %hedged figure, ~50% is a derived estimate"} },
