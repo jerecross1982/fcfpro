@@ -1,4 +1,3 @@
-const XLSX = window.XLSX;
 const {
   useState,
   useMemo,
