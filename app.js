@@ -168,7 +168,42 @@ function GlobalStyles() {
 // Scoring: LOW <10% · MED 10–20% · HIGH ≥20%. Developers with no producing NAV
 // use resource/FS NAV trajectory where meaningful; otherwise null → N/M.
 
-const ALL_COMPANIES = [...PM_COMPANIES, ...COPPER_COMPANIES, ...URANIUM_COMPANIES, ...LITHIUM_COMPANIES, ...OIL_COMPANIES];
+const ALL_COMPANIES = [...PM_COMPANIES, ...COPPER_COMPANIES, ...URANIUM_COMPANIES, ...LITHIUM_COMPANIES, ...OIL_COMPANIES, ...(typeof BULK_COMPANIES !== "undefined" ? BULK_COMPANIES : [])];
+const EXTRA_COMMODITIES = [{"key": "metcoalPx", "label": "Met Coal (HCC)", "ghost": "USD/T", "color": "#7A7570", "chip": "MET COAL", "sector": "coal", "pre": "$", "suf": "/t", "dec": 0, "min": 100, "max": 650, "step": 5, "default": 255}, {"key": "thermcoalPx", "label": "Thermal Coal (Newcastle)", "ghost": "USD/T", "color": "#5E5A55", "chip": "THERMAL", "sector": "coal", "pre": "$", "suf": "/t", "dec": 0, "min": 50, "max": 450, "step": 5, "default": 155}, {"key": "platinumPx", "label": "Platinum", "ghost": "USD/OZ", "color": "#B8C4CF", "chip": "PLATINUM", "sector": "pgm", "pre": "$", "suf": "/oz", "dec": 0, "min": 700, "max": 3000, "step": 25, "default": 1350}, {"key": "palladiumPx", "label": "Palladium", "ghost": "USD/OZ", "color": "#9AA7B2", "chip": "PALLADIUM", "sector": "pgm", "pre": "$", "suf": "/oz", "dec": 0, "min": 600, "max": 3500, "step": 25, "default": 925}, {"key": "ndprPx", "label": "NdPr Oxide (Rare Earths)", "ghost": "USD/KG", "color": "#9B6FB0", "chip": "NdPr", "sector": "crit", "pre": "$", "suf": "/kg", "dec": 0, "min": 40, "max": 175, "step": 5, "default": 90}, {"key": "antimonyPx", "label": "Antimony", "ghost": "USD/T", "color": "#8A6FA8", "chip": "ANTIMONY", "sector": "crit", "pre": "$", "suf": "/t", "dec": 0, "min": 5000, "max": 60000, "step": 500, "default": 18500}, {"key": "tungstenPx", "label": "Tungsten (APT)", "ghost": "USD/MTU", "color": "#7C628F", "chip": "TUNGSTEN", "sector": "crit", "pre": "$", "suf": "/mtu", "dec": 0, "min": 200, "max": 3600, "step": 50, "default": 2750}, {"key": "potashPx", "label": "Potash (MOP)", "ghost": "USD/T", "color": "#6FA26B", "chip": "POTASH", "sector": "fert", "pre": "$", "suf": "/t", "dec": 0, "min": 250, "max": 1000, "step": 10, "default": 360}, {"key": "ureaPx", "label": "Urea (Nitrogen)", "ghost": "USD/T", "color": "#82B77C", "chip": "UREA", "sector": "fert", "pre": "$", "suf": "/t", "dec": 0, "min": 200, "max": 900, "step": 10, "default": 380}, {"key": "dapPx", "label": "DAP (Phosphate)", "ghost": "USD/T", "color": "#5A8F57", "chip": "DAP", "sector": "fert", "pre": "$", "suf": "/t", "dec": 0, "min": 400, "max": 1100, "step": 10, "default": 750}, {"key": "ironPx", "label": "Iron Ore (62% Fe)", "ghost": "USD/DMT", "color": "#B5533C", "chip": "IRON ORE", "sector": "iron", "pre": "$", "suf": "/dmt", "dec": 0, "min": 60, "max": 200, "step": 1, "default": 90}, {"key": "lumberPx", "label": "Lumber", "ghost": "USD/MBF", "color": "#7A9A52", "chip": "LUMBER", "sector": "timber", "pre": "$", "suf": "/mbf", "dec": 0, "min": 300, "max": 1000, "step": 10, "default": 520}].map(c => ({...c, fmt: v => c.pre + Number(v).toLocaleString(undefined, {maximumFractionDigits: c.dec}) + c.suf}));
+const EXTRA_BY_KEY = Object.fromEntries(EXTRA_COMMODITIES.map(c => [c.key, c]));
+const BULK_PX_DEFAULT = {"metcoalPx": 255, "thermcoalPx": 155, "platinumPx": 1350, "palladiumPx": 925, "ndprPx": 90, "antimonyPx": 18500, "tungstenPx": 2750, "potashPx": 360, "ureaPx": 380, "dapPx": 750, "ironPx": 90, "lumberPx": 520};
+const SECTOR_PX_KEYS = {"coal": ["metcoalPx", "thermcoalPx"], "pgm": ["platinumPx", "palladiumPx"], "crit": ["ndprPx", "antimonyPx", "tungstenPx"], "fert": ["potashPx", "ureaPx", "dapPx"], "iron": ["ironPx"], "timber": ["lumberPx"]};
+const HM_EXTRA = Object.fromEntries(Object.entries({"coal": {"key": "metcoalPx", "label": "Met Coal (HCC)", "ticks": [155, 205, 230, 255, 280, 320, 380]}, "pgm": {"key": "platinumPx", "label": "Platinum", "ticks": [800, 1075, 1225, 1350, 1475, 1700, 2025]}, "crit": {"key": "ndprPx", "label": "NdPr Oxide", "ticks": [55, 70, 80, 90, 100, 110, 135]}, "fert": {"key": "potashPx", "label": "Potash (MOP)", "ticks": [250, 290, 320, 360, 400, 450, 540]}, "iron": {"key": "ironPx", "label": "Iron Ore (62% Fe)", "ticks": [60, 72, 81, 90, 99, 112, 135]}, "timber": {"key": "lumberPx", "label": "Lumber", "ticks": [310, 420, 470, 520, 570, 650, 780]}}).map(([sec, h]) => [sec, {...h, fmt: t => EXTRA_BY_KEY[h.key].fmt(t)}]));
+const BULK_COLORS = {"coal": "#7A7570", "pgm": "#B8C4CF", "crit": "#9B6FB0", "fert": "#6FA26B", "iron": "#B5533C", "timber": "#7A9A52"};
+const BULK_TAGS = {coal: "Coal", pgm: "PGM", crit: "Crit", fert: "Fert", iron: "Iron", timber: "Timber"};
+const isBulk = co => co.type === "commodity_producer" || co.type === "commodity_developer";
+const bulkColor = co => isBulk(co) ? (BULK_COLORS[co.commodity] || "#8A8278") : null;
+const bulkPx = (px, k) => (px && px[k] != null ? px[k] : (BULK_PX_DEFAULT[k] != null ? BULK_PX_DEFAULT[k] : 0));
+const bulkBase = (co, px) => isBulk(co) && co.products && co.products[0] ? bulkPx(px, co.products[0].k) : 0;
+const bulkLabel = co => isBulk(co) && co.products && co.products[0] ? (co.products[0].name || "Commodity") : null;
+// Generic multi-product producer economics: revenue = sum px*real*q*mult; opex = sum cost*q*mult; first product is hedgeable
+function bulkCalc(co, px) {
+  const h = co.hedge || {};
+  let revenue = 0, opCosts = 0;
+  const lines = [];
+  (co.products || []).forEach((p, i) => {
+    const spot = bulkPx(px, p.k);
+    const eff = i === 0 ? hedgedPx(spot, h.pct, h.floor, h.ceil) : spot;
+    const real = p.real == null ? 1 : p.real;
+    const units = (p.q || 0) * (p.mult || 1);
+    revenue += eff * real * units;
+    opCosts += (p.cost || 0) * units;
+    lines.push(`${p.name || p.k}: ${p.q} ${p.unit || ""} × $${(eff * real).toLocaleString(undefined, {maximumFractionDigits: 1})}${i === 0 ? hedgeTag(co, spot) : ""}`);
+  });
+  const fixedRev = (co.fixedRevM || 0) * 1e6;
+  if (fixedRev) lines.push(`Other (fixed): $${co.fixedRevM}M`);
+  const productRev = revenue;
+  revenue += fixedRev;
+  opCosts += (co.fixedCostM || 0) * 1e6;
+  const royalties = co.type === "commodity_developer" ? 0 : (co.royaltyRate || 0) * productRev;
+  return {revenue, opCosts, royalties, lines};
+}
+
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FREE CASH FLOW ENGINE
@@ -213,8 +248,10 @@ function calcFCFps(co, {
   uraniumPx = 75,
   lithiumPx = 15000,
   oilPx = 75,
-  gasPx = 3.0
+  gasPx = 3.0,
+  ...pxRest
 } = {}) {
+  const pxAll = {goldPx, silverPx, copperPx, uraniumPx, lithiumPx, oilPx, gasPx, ...pxRest};
   let revenue = 0,
     opCosts = 0,
     royalties = 0;
@@ -250,6 +287,11 @@ function calcFCFps(co, {
     revenue = liRev + (co.fixedRevM || 0) * 1e6;
     opCosts = co.liOpCost * co.liProd * 1e3 + (co.fixedCostM || 0) * 1e6;
     royalties = co.royaltyRate * liRev;
+  } else if (isBulk(co)) {
+    const b = bulkCalc(co, pxAll);
+    revenue = b.revenue;
+    opCosts = b.opCosts;
+    royalties = b.royalties;
   } else if (co.type === "oil_producer" || co.type === "oil_developer") {
     if (co.oilProd > 0 || co.gasProd > 0 || (co.nglProd || 0) > 0) {
       const h = co.hedge || {};
@@ -290,8 +332,10 @@ function calcBreakdown(co, pxBundle) {
     uraniumPx = 75,
     lithiumPx = 15000,
     oilPx = 75,
-    gasPx = 3.0
+    gasPx = 3.0,
+    ...pxRest
   } = pxBundle || {};
+  const pxAll = {goldPx, silverPx, copperPx, uraniumPx, lithiumPx, oilPx, gasPx, ...pxRest};
   let revenue = 0,
     opCosts = 0,
     royalties = 0;
@@ -342,6 +386,12 @@ function calcBreakdown(co, pxBundle) {
     royalties = co.royaltyRate * liRev;
     revenueLines = [`Li: ${co.liProd}kt LCE × $${(lithiumPx / 1000).toFixed(0)}k/t${hedgeTag(co, lithiumPx)}`];
     if (co.fixedRevM) revenueLines.push(`Other (fixed): $${co.fixedRevM}M`);
+  } else if (isBulk(co)) {
+    const b = bulkCalc(co, pxAll);
+    revenue = b.revenue;
+    opCosts = b.opCosts;
+    royalties = b.royalties;
+    revenueLines = b.lines;
   } else if (co.type === "oil_producer" || co.type === "oil_developer") {
     const h = co.hedge || {};
     const realOilPx = hedgedPx(oilPx, h.oilPct, h.oilFloor, h.oilCeil);
@@ -410,6 +460,7 @@ function bumpedBundle(co, pxBundle, mult) {
     ...pxBundle
   };
   const t = co.type;
+  if (isBulk(co)) { const bk = co.products && co.products[0] && co.products[0].k; if (bk) b[bk] = bulkPx(b, bk) * mult; return b; }
   if (t === "gold_miner" || t === "streamer_gold" || t === "streamer_mixed") b.goldPx *= mult;else if (t === "silver_miner") b.silverPx *= mult;else if (t === "copper_miner" || t === "copper_diversified") b.copperPx *= mult;else if (t === "uranium_miner") b.uraniumPx *= mult;else if (t === "lithium_miner") b.lithiumPx *= mult;else if (t === "oil_producer" || t === "oil_developer") b.oilPx *= mult;
   return b;
 }
@@ -486,6 +537,7 @@ function formatM(n) {
   return "$" + n.toFixed(0) + "M";
 }
 function commodityTag(co) {
+  if (isBulk(co)) return {label: co.type === "commodity_developer" ? (BULK_TAGS[co.commodity] || "Bulk") + " Dev" : (BULK_TAGS[co.commodity] || "Bulk"), color: bulkColor(co)};
   switch (co.type) {
     case "gold_miner":
       return {
@@ -577,7 +629,10 @@ function productionMix(co, px = {}) {
       rev
     });
   };
-  if (co.type === "gold_miner") {
+  if (isBulk(co)) {
+    for (const p of co.products || []) push(p.name || p.k, bulkPx(px, p.k) * (p.real == null ? 1 : p.real) * (p.q || 0) * (p.mult || 1));
+    if (co.fixedRevM) push("Other", co.fixedRevM * 1e6);
+  } else if (co.type === "gold_miner") {
     push("Gold", goldPx * (co.auProd || 0) * 1000);
     push("Silver", silverPx * (co.agProd || 0) * 1e6);
   } else if (co.type === "silver_miner") {
@@ -638,6 +693,7 @@ function prodLabel(co) {
     return [oilStr, nglStr, gasStr].filter(Boolean).join(" + ") || "Pre-prod";
   }
   if (co.type === "oil_developer") return "Exploration";
+  if (isBulk(co)) return (co.products || []).filter(p => p.q > 0).map(p => p.q + " " + (p.unit || "") + " " + (p.name || "")).join(" + ") || "Pre-prod";
   return "—";
 }
 function costLabel(co) {
@@ -649,6 +705,11 @@ function costLabel(co) {
   if (co.type === "uranium_miner") return "$" + co.uOpCost + "/lb";
   if (co.type === "lithium_miner") return "$" + (co.liOpCost / 1000).toFixed(1) + "k/t";
   if (co.type === "oil_producer") return co.opCostBoe > 0 ? "$" + co.opCostBoe + "/boe" : "—";
+  if (co.type === "commodity_producer" && co.products && co.products[0]) {
+    const k0 = co.products[0].k;
+    const sfx = EXTRA_BY_KEY[k0] ? EXTRA_BY_KEY[k0].suf : ({goldPx: "/oz", silverPx: "/oz", copperPx: "/lb", uraniumPx: "/lb", lithiumPx: "/t", oilPx: "/bbl", gasPx: "/Mcf"})[k0] || "";
+    return "$" + co.products[0].cost + sfx;
+  }
   return "Dev";
 }
 
@@ -673,6 +734,7 @@ function prodLines(co) {
     return lines.length ? lines : ["Pre-prod"];
   }
   if (co.type === "oil_developer") return ["Exploration"];
+  if (isBulk(co)) { const l = (co.products || []).filter(p => p.q > 0).map(p => p.q + " " + (p.unit || "") + " " + (p.name || "")); return l.length ? l : ["Pre-prod"]; }
   return ["—"];
 }
 
@@ -701,6 +763,12 @@ const ETF_SECTOR = {
   LITP: "lithium",
   OIL: "oil",
   OILJ: "oil",
+  COAL: "coal",
+  PGMS: "pgm",
+  REMX: "crit",
+  FERT: "fert",
+  IRON: "iron",
+  WOOD: "timber",
   All: "all"
 };
 
@@ -711,6 +779,12 @@ const SECTOR_COLOR = {
   uranium: "#7D8B5C",
   lithium: "#7A6B6E",
   oil: "#C4924A",
+  coal: "#7A7570",
+  pgm: "#B8C4CF",
+  crit: "#9B6FB0",
+  fert: "#6FA26B",
+  iron: "#B5533C",
+  timber: "#7A9A52",
   all: "#8A8278"
 };
 
@@ -751,7 +825,7 @@ function DebtTooltip({
     lithium_miner: "#7A6B6E",
     oil_producer: "#C4924A",
     oil_developer: "#C4924A"
-  }[co.type] || "#6B6560";
+  }[co.type] || bulkColor(co) || "#6B6560";
   return /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
@@ -866,7 +940,7 @@ function HedgeTooltip({
   const accentCol = {
     oil_producer: "#C4924A",
     oil_developer: "#C4924A"
-  }[co.type] || "#6B6560";
+  }[co.type] || bulkColor(co) || "#6B6560";
   return /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
@@ -966,7 +1040,7 @@ function TorqueTooltip({
     lithium_miner: "#7A6B6E",
     oil_producer: "#C4924A",
     oil_developer: "#C4924A"
-  }[co.type] || "#6B6560";
+  }[co.type] || bulkColor(co) || "#6B6560";
 
   // commodity label + current px
   const commLabel = {
@@ -980,7 +1054,7 @@ function TorqueTooltip({
     lithium_miner: "Lithium",
     oil_producer: "Oil",
     oil_developer: "Oil"
-  }[co.type] || "Commodity";
+  }[co.type] || bulkLabel(co) || "Commodity";
   const basePx = {
     gold_miner: pxBundle.goldPx,
     silver_miner: pxBundle.silverPx,
@@ -992,7 +1066,7 @@ function TorqueTooltip({
     lithium_miner: pxBundle.lithiumPx,
     oil_producer: pxBundle.oilPx,
     oil_developer: pxBundle.oilPx
-  }[co.type] || 0;
+  }[co.type] || bulkBase(co, pxBundle) || 0;
   const fmt = px => {
     if (px >= 1000) return "$" + (px / 1000).toFixed(1) + "k";
     if (px < 10) return "$" + px.toFixed(2);
@@ -1014,6 +1088,7 @@ function TorqueTooltip({
       ...pxBundle
     };
     const t = co.type;
+    if (isBulk(co)) { const bk = co.products && co.products[0] && co.products[0].k; if (bk) b[bk] = bulkPx(b, bk) * mult; return b; }
     if (t === "gold_miner" || t === "streamer_gold" || t === "streamer_mixed") b.goldPx *= mult;else if (t === "silver_miner") b.silverPx *= mult;else if (t === "copper_miner" || t === "copper_diversified") b.copperPx *= mult;else if (t === "uranium_miner") b.uraniumPx *= mult;else if (t === "lithium_miner") b.lithiumPx *= mult;else if (t === "oil_producer" || t === "oil_developer") b.oilPx *= mult;
     return b;
   };
@@ -2323,7 +2398,7 @@ function FCFTooltip({
     lithium_miner: "#7A6B6E",
     oil_producer: "#C4924A",
     oil_developer: "#C4924A"
-  }[co.type] || "#6B6560";
+  }[co.type] || bulkColor(co) || "#6B6560";
   const Row = ({
     label,
     value,
@@ -2525,6 +2600,7 @@ function App() {
   const [lithiumPx, setLithiumPx] = useState(15000);
   const [oilPx, setOilPx] = useState(75);
   const [gasPx, setGasPx] = useState(3.00);
+  const [extraPx, setExtraPx] = useState(() => ({...BULK_PX_DEFAULT}));
   const [activeETF, setActiveETF] = useState("All");
   const [view, setView] = useState("table");
   const [sortCol, setSortCol] = useState("score");
@@ -2907,7 +2983,8 @@ function App() {
     uraniumPx,
     lithiumPx,
     oilPx,
-    gasPx
+    gasPx,
+    ...extraPx
   };
 
   // ETF tab groups
@@ -2946,6 +3023,24 @@ function App() {
   }, {
     etf: "OILJ",
     color: "#C4924A"
+  }, null, {
+    etf: "COAL",
+    color: "#7A7570"
+  }, null, {
+    etf: "PGMS",
+    color: "#B8C4CF"
+  }, {
+    etf: "REMX",
+    color: "#9B6FB0"
+  }, null, {
+    etf: "FERT",
+    color: "#6FA26B"
+  }, {
+    etf: "IRON",
+    color: "#B5533C"
+  }, {
+    etf: "WOOD",
+    color: "#7A9A52"
   }];
   const filtered = useMemo(() => {
     const list = activeETF === "All" ? ALL_COMPANIES : ALL_COMPANIES.filter(c => c.etfs.includes(activeETF));
@@ -3072,7 +3167,7 @@ function App() {
   // Multi-company commodity sensitivity heatmap
   const commodityHeatmap = useMemo(() => {
     if (sector === "pm" || sector === "all") return null;
-    const ticks = sector === "copper" ? COPPER_TICKS : sector === "uranium" ? URANIUM_TICKS : sector === "oil" ? OIL_TICKS : LITHIUM_TICKS;
+    const ticks = HM_EXTRA[sector] ? HM_EXTRA[sector].ticks : sector === "copper" ? COPPER_TICKS : sector === "uranium" ? URANIUM_TICKS : sector === "oil" ? OIL_TICKS : LITHIUM_TICKS;
     const comps = filtered.slice(0, 10); // max 10 companies
     return {
       ticks,
@@ -3196,11 +3291,55 @@ function App() {
       formatVal: v => "$" + v.toFixed(2) + "/Mcf",
       prefix: "$2.50/Mcf",
       suffix: "$5.00/Mcf"
+    })), renderExtraSliders());
+  }
+  function renderExtraSliders() {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "slider-grid",
+      style: {
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr 1fr 1fr",
+        gap: 16,
+        padding: "0 28px 20px",
+        background: "transparent",
+        borderBottom: "1px solid #2A2622"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        gridColumn: "1 / -1",
+        fontFamily: "'IBM Plex Mono', monospace",
+        fontSize: 10,
+        fontWeight: 600,
+        letterSpacing: 2,
+        color: "#6B6560",
+        textTransform: "uppercase",
+        paddingTop: 4
+      }
+    }, "01b  Additional Commodities"), ...EXTRA_COMMODITIES.map(c => /*#__PURE__*/React.createElement(SliderCard, {
+      key: c.key,
+      label: c.label,
+      unitGhost: c.ghost,
+      color: c.color,
+      value: extraPx[c.key],
+      min: c.min,
+      max: c.max,
+      step: c.step,
+      onChange: v => setExtraPx(prev => ({...prev, [c.key]: v})),
+      formatVal: v => c.fmt(v),
+      prefix: c.fmt(c.min),
+      suffix: c.fmt(c.max)
     })));
   }
 
   // ── HEADER CHIPS ─────────────────────────────────────────────────────────
   function renderChips() {
+    if (SECTOR_PX_KEYS[sector]) return /*#__PURE__*/React.createElement(React.Fragment, null, ...SECTOR_PX_KEYS[sector].map(k => /*#__PURE__*/React.createElement(PriceChip, {
+      key: k,
+      label: EXTRA_BY_KEY[k].chip,
+      value: EXTRA_BY_KEY[k].pre + Number(extraPx[k]).toLocaleString(),
+      color: EXTRA_BY_KEY[k].color,
+      suffix: EXTRA_BY_KEY[k].suf
+    })));
     if (sector === "pm" || sector === "all") return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(PriceChip, {
       label: "GOLD",
       value: "$" + goldPx.toLocaleString(),
@@ -3250,9 +3389,15 @@ function App() {
       uranium: "Uranium",
       lithium: "Lithium",
       oil: "Oil & Gas",
+      coal: "Coal",
+      pgm: "PGMs",
+      crit: "Critical Minerals",
+      fert: "Fertilizer",
+      iron: "Iron Ore",
+      timber: "Timber & Lumber",
       all: "All"
     };
-    const priceInfo = sector === "pm" ? `Au $${goldPx.toLocaleString()} / Ag $${silverPx}/oz` : sector === "copper" ? `Cu $${copperPx.toFixed(2)}/lb` : sector === "uranium" ? `U₃O₈ $${uraniumPx}/lb` : sector === "lithium" ? `Li $${(lithiumPx / 1000).toFixed(0)}k/t LCE` : sector === "oil" ? `Oil $${oilPx}/bbl / Gas $${gasPx.toFixed(2)}/Mcf` : `Au $${goldPx.toLocaleString()} / Cu $${copperPx.toFixed(2)} / U $${uraniumPx} / Li $${(lithiumPx / 1000).toFixed(0)}k`;
+    const priceInfo = SECTOR_PX_KEYS[sector] ? SECTOR_PX_KEYS[sector].map(k => EXTRA_BY_KEY[k].chip + " " + EXTRA_BY_KEY[k].fmt(extraPx[k])).join(" / ") : sector === "pm" ? `Au $${goldPx.toLocaleString()} / Ag $${silverPx}/oz` : sector === "copper" ? `Cu $${copperPx.toFixed(2)}/lb` : sector === "uranium" ? `U₃O₈ $${uraniumPx}/lb` : sector === "lithium" ? `Li $${(lithiumPx / 1000).toFixed(0)}k/t LCE` : sector === "oil" ? `Oil $${oilPx}/bbl / Gas $${gasPx.toFixed(2)}/Mcf` : `Au $${goldPx.toLocaleString()} / Cu $${copperPx.toFixed(2)} / U $${uraniumPx} / Li $${(lithiumPx / 1000).toFixed(0)}k`;
     const rows = sorted.map(co => {
       const isOil = co.type === "oil_producer" || co.type === "oil_developer";
       const h = co.hedge || {};
@@ -3265,7 +3410,7 @@ function App() {
         copper_diversified: copperPx,
         uranium_miner: uraniumPx,
         lithium_miner: lithiumPx
-      }[co.type];
+      }[co.type] ?? (isBulk(co) ? bulkBase(co, pxBundle) : undefined);
       const realOil = isOil ? hedgedPx(oilPx, h.oilPct, h.oilFloor, h.oilCeil) : null;
       const realGas = isOil ? hedgedPx(gasPx, h.gasPct, h.gasFloor, h.gasCeil) : null;
       const realMetal = !isOil && metalSpot != null ? metalReal(metalSpot, co) : null;
@@ -4838,9 +4983,9 @@ function App() {
       ticks,
       comps
     } = commodityHeatmap;
-    const activeTickIdx = sector === "copper" ? activeCuRow : sector === "uranium" ? activeURow : sector === "oil" ? activeOilRow : activeLiRow;
-    const tickLabel = t => sector === "lithium" ? formatLiPx(t) + "/t" : sector === "oil" ? "$" + t + "/bbl" : "$" + t + "/lb";
-    const sectorLabel = sector === "copper" ? "Copper" : sector === "uranium" ? "Uranium (U₃O₈)" : sector === "oil" ? "Oil (WTI)" : "Lithium (LCE)";
+    const activeTickIdx = HM_EXTRA[sector] ? nearestIdx(HM_EXTRA[sector].ticks, extraPx[HM_EXTRA[sector].key]) : sector === "copper" ? activeCuRow : sector === "uranium" ? activeURow : sector === "oil" ? activeOilRow : activeLiRow;
+    const tickLabel = t => HM_EXTRA[sector] ? HM_EXTRA[sector].fmt(t) : sector === "lithium" ? formatLiPx(t) + "/t" : sector === "oil" ? "$" + t + "/bbl" : "$" + t + "/lb";
+    const sectorLabel = HM_EXTRA[sector] ? HM_EXTRA[sector].label : sector === "copper" ? "Copper" : sector === "uranium" ? "Uranium (U₃O₈)" : sector === "oil" ? "Oil (WTI)" : "Lithium (LCE)";
     const visComps = comps.filter(c => !c.type.includes("developer")).slice(0, 8);
     const devComps = comps.filter(c => c.type.includes("developer"));
     return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
@@ -4876,7 +5021,10 @@ function App() {
     }, c.ticker)))), /*#__PURE__*/React.createElement("tbody", null, ticks.map((tick, ti) => {
       const isActive = ti === activeTickIdx;
       // Build px bundle for this row's tick
-      const rowBundle = sector === "copper" ? {
+      const rowBundle = HM_EXTRA[sector] ? {
+        ...pxBundle,
+        [HM_EXTRA[sector].key]: tick
+      } : sector === "copper" ? {
         ...pxBundle,
         copperPx: tick
       } : sector === "uranium" ? {
