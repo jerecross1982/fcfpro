@@ -1,0 +1,38 @@
+{
+ "_comment": "alias: our ticker -> US feed symbol where they differ. skip: names whose site price is deliberately on a different basis (home-exchange / ordinary-equivalent) or that rarely trade in the US; they keep their hand-set price.",
+ "alias": {
+  "PDN": "PALAF"
+ },
+ "skip": [
+  "ANTOY",
+  "ATLMF",
+  "ATXDF",
+  "BELGF",
+  "BWERY",
+  "CAMLF",
+  "CEOHY",
+  "CRNCY",
+  "CRNLF",
+  "DYL",
+  "EBLMY",
+  "EXXAY",
+  "FRESY",
+  "GEGYY",
+  "IGODF",
+  "KGHPF",
+  "KOZAY",
+  "PAFRY",
+  "RGRSY",
+  "RMGGY",
+  "SLSSF",
+  "SNDFY",
+  "SPGYF",
+  "STMRF",
+  "TIHRF",
+  "URPTF",
+  "ZHAOF"
+ ],
+ "maxMismatch": 0.4,
+ "maxAgeDays": 5,
+ "minResults": 500
+}

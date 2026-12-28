@@ -1,0 +1,31 @@
+name: Update prices
+
+on:
+  schedule:
+    # 06:30 UTC Tue-Sat = 1:30-2:30 am US Eastern, after the previous weekday's close has been released.
+    # (GitHub may start scheduled runs late; the script looks back over the last 6 trading days, so a late run self-corrects.)
+    - cron: "30 6 * * 2-6"
+  workflow_dispatch: {}   # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Fetch closing prices
+        env:
+          MASSIVE_KEY: ${{ secrets.MASSIVE_KEY }}
+        run: node scripts/update_prices.js
+      - name: Commit prices.json if it changed
+        run: |
+          git config user.name "price-bot"
+          git config user.email "price-bot@users.noreply.github.com"
+          git add prices.json
+          if git diff --cached --quiet; then echo "No price changes"; else git commit -m "Update prices ($(date -u +%F))" && git push; fi

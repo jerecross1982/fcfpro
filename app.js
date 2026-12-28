@@ -2592,6 +2592,22 @@ function FCFTooltip({
     }
   }, d.pfcf))));
 }
+// Daily price snapshot (prices.json, written by the GitHub Actions job). Tries the copy deployed with the site and,
+// if window.PRICES_REMOTE is set (prices-config.js), the GitHub copy; the newest one wins. Silent fallback to built-in prices.
+async function loadPriceSnapshot() {
+  const urls = ["prices.json"];
+  if (typeof window !== "undefined" && window.PRICES_REMOTE) urls.push(window.PRICES_REMOTE);
+  let best = null;
+  for (const u of urls) {
+    try {
+      const r = await fetch(u + (u.indexOf("?") >= 0 ? "&" : "?") + "t=" + Math.floor(Date.now() / 600000), {cache: "no-cache"});
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j && j.prices && (!best || (j.generated || "") > (best.generated || ""))) best = j;
+    } catch (e) {}
+  }
+  return best;
+}
 function App() {
   const [goldPx, setGoldPx] = useState(3625);
   const [silverPx, setSilverPx] = useState(42);
@@ -2653,6 +2669,23 @@ function App() {
     lastUpdated: null,
     error: null
   });
+  const [snapshot, setSnapshot] = useState(null); // { asOf, generated, n } once prices.json has loaded
+  useEffect(() => {
+    let on = true;
+    loadPriceSnapshot().then(snap => {
+      if (!on || !snap) return;
+      const base = Object.fromEntries(ALL_COMPANIES.map(c => [c.ticker, c.price]));
+      const upd = {};
+      let n = 0;
+      for (const [t, v] of Object.entries(snap.prices)) {
+        const b = base[t];
+        if (b && v && v.c > 0 && v.c / b > 0.5 && v.c / b < 2) { upd[t] = v.c; n++; }
+      }
+      setPrices(p => ({...p, ...upd}));
+      setSnapshot({asOf: snap.asOf, generated: snap.generated, n});
+    });
+    return () => { on = false; };
+  }, []);
   const fetchAbortRef = useRef(null);
   const fetchAllPrices = useCallback(async key => {
     if (!key) return;
@@ -3696,7 +3729,19 @@ function App() {
       color: "#4A453F",
       textTransform: "uppercase"
     }
-  }, "Beta Version // Not Advice // DYODD")), showKeyBar && /*#__PURE__*/React.createElement("div", {
+  }, "Beta Version // Not Advice // DYODD")), snapshot && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#0E0D0B",
+      borderBottom: "1px solid #2A2622",
+      padding: "6px 20px",
+      fontFamily: "'IBM Plex Mono', monospace",
+      fontSize: 10,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: Date.now() - Date.parse(snapshot.generated) > 4 * 86400000 ? "#C4924A" : "#7D8B5C"
+    },
+    title: "Closing prices refresh automatically each weekday after the market closes. Names without a recent US trade keep a hand-set price."
+  }, "Prices · close " + new Date(snapshot.asOf + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) + " · " + snapshot.n + " updated automatically" + (Date.now() - Date.parse(snapshot.generated) > 4 * 86400000 ? " · STALE (feed has not refreshed in 4+ days)" : "")), showKeyBar && /*#__PURE__*/React.createElement("div", {
     style: {
       background: "#141210",
       borderBottom: "1px solid #2A2622",
