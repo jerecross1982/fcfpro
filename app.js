@@ -1252,6 +1252,7 @@ function effectiveMgmtLetter(co) {
 // 1/3 P/FCF (lower multiple = better)
 // 1/3 debt + growth (net cash + high per-share growth = best)
 // 1/3 management letter
+// When NAV_CFG.enabled (data-nav.js): four equal legs, the fourth being price to NAV.
 function scorePfcf(pfcf) {
   if (pfcf == null || !(pfcf > 0)) return 0;
   // Linear in inverse multiple: score ∝ 1/(P/FCF)
@@ -1290,19 +1291,55 @@ function scoreMgmt(co) {
     "?": 0
   }[letter] ?? 0;
 }
+// ── NAV LEG (price to net asset value) ─────────────────────────────────────
+// NAV = annual free cash flow (at the slider prices) discounted over the reserve life, minus net debt.
+// Reserve life comes from data-nav.js. Two output shapes (NAV_CFG.decline: "oil" | "all" | "none"):
+//   flat    - output holds for N years, then stops (mines):            factor = (1 - (1+r)^-N) / r
+//   decline - output falls a constant 1/N a year, so the total produced
+//             equals the reserves (oil and gas wells):                 factor = 1 / (r + 1/N)
+function navCalc(co) {
+  if (typeof NAV_CFG === "undefined" || typeof RESERVE_LIFE === "undefined") return null;
+  const rl = RESERVE_LIFE[co.ticker];
+  if (!rl || !(rl.years > 0) || co.fcfps == null || !(co.shares > 0)) return null;
+  const n = Math.min(rl.years, NAV_CFG.maxLifeYears),
+    r = NAV_CFG.discountRate;
+  const isOil = co.type === "oil_producer" || co.type === "oil_developer";
+  const declines = NAV_CFG.decline === "all" || NAV_CFG.decline === "oil" && isOil;
+  const annuity = declines ? 1 / (r + 1 / n) : r > 0 ? (1 - Math.pow(1 + r, -n)) / r : n;
+  const navM = co.fcfps * co.shares * annuity - (co.netDebtM != null ? co.netDebtM : 0);
+  const navps = navM / co.shares;
+  return {
+    years: rl.years,
+    navps,
+    pnav: navps > 0 && co.price > 0 ? co.price / navps : null
+  };
+}
+function scorePnav(nav) {
+  if (!nav) return 40; // neutral when reserve life is unknown
+  if (nav.pnav == null) return 0; // NAV at or below zero
+  // Linear in inverse multiple: 0.5x NAV → 100, 1.0x → 50, 2.0x → 25
+  return Math.max(0, Math.min(100, 100 * (0.5 / nav.pnav)));
+}
 function compositeScore(co) {
   const p = scorePfcf(co.pfcf);
   const d = scoreDebt(co);
   const g = scoreGrowth(co.ticker);
   const m = scoreMgmt(co);
   const debtGrowth = 0.5 * d + 0.5 * g;
+  const navOn = typeof NAV_CFG !== "undefined" && !!NAV_CFG.enabled;
+  const nav = navOn ? navCalc(co) : null;
+  const n = navOn ? scorePnav(nav) : null;
   return {
-    total: (p + debtGrowth + m) / 3,
+    total: navOn ? (p + debtGrowth + m + n) / 4 : (p + debtGrowth + m) / 3,
     pfcf: p,
     debt: d,
     growth: g,
     debtGrowth,
-    mgmt: m
+    mgmt: m,
+    navOn,
+    nav: n,
+    pnav: nav ? nav.pnav : null,
+    navYears: nav ? nav.years : null
   };
 }
 
@@ -1616,7 +1653,7 @@ function ScoreTooltip({
       marginBottom: 10,
       lineHeight: 1
     }
-  }, s.total.toFixed(1)), row("Valuation (P/FCF)", s.pfcf.toFixed(0)), row("Debt + growth", s.debtGrowth.toFixed(0)), row("Management", s.mgmt.toFixed(0)), /*#__PURE__*/React.createElement("div", {
+  }, s.total.toFixed(1)), row("Valuation (P/FCF)", s.pfcf.toFixed(0)), row("Debt + growth", s.debtGrowth.toFixed(0)), row("Management", s.mgmt.toFixed(0)), s.navOn ? row("Asset value (P/NAV" + (s.pnav != null ? " " + s.pnav.toFixed(2) + "x" : s.navYears == null ? " n/a" : " < 0") + ")", s.nav.toFixed(0)) : null, /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 8,
       paddingTop: 8,
@@ -2608,6 +2645,132 @@ async function loadPriceSnapshot() {
   }
   return best;
 }
+// ── MODEL PORTFOLIO ────────────────────────────────────────────────────────
+// portfolio.json / portfolio-history.json are written by the daily GitHub job (scripts/update_portfolio.js).
+// Like prices.json, the copy deployed with the site and the GitHub copy are both tried; the newest wins.
+async function loadPortfolioFiles() {
+  const pick = async (name, valid, key) => {
+    const urls = [name];
+    if (typeof window !== "undefined" && window.PRICES_REMOTE) urls.push(window.PRICES_REMOTE.replace(/prices\.json(\?.*)?$/, name));
+    let best = null;
+    for (const u of urls) {
+      try {
+        const r = await fetch(u + (u.indexOf("?") >= 0 ? "&" : "?") + "t=" + Math.floor(Date.now() / 600000), {cache: "no-cache"});
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (valid(j) && (!best || key(j) > key(best))) best = j;
+      } catch (e) {}
+    }
+    return best;
+  };
+  const pf = await pick("portfolio.json", j => j && Array.isArray(j.holdings), j => j.generated || "");
+  const hist = await pick("portfolio-history.json", j => Array.isArray(j), j => j.length ? j[j.length - 1].date : "");
+  return {pf, hist: hist || []};
+}
+function PortfolioView({pf, hist, loaded, isMobile}) {
+  const h = React.createElement;
+  const MONO = "'IBM Plex Mono', monospace", SANS = "'Inter Tight', 'Inter', sans-serif";
+  const fmtD = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : "";
+  const sign = (x, dp = 2) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(dp) + "%";
+  const tone = x => x < 0 ? "#A65D4E" : "#F2EDE6";
+  const pad = isMobile ? "4px 12px 28px" : "4px 28px 36px";
+  const label = t => h("div", {style: {fontFamily: MONO, fontSize: 10, fontWeight: 600, letterSpacing: 2, color: "#6B6560", textTransform: "uppercase", padding: "14px 0 8px"}}, t);
+  if (!pf) return h("div", {className: "fade-in", style: {padding: pad}}, label("Model Portfolio"),
+    h("div", {style: {fontFamily: SANS, fontSize: 13, color: "#8A8278", padding: "12px 0"}}, loaded ? "The model portfolio file has not been published yet." : "Loading the model portfolio…"));
+  const live = pf.status === "live", R = pf.rules || {};
+  const tile = (k, v, sub, col) => h("div", {key: k, style: {border: "1px solid #2A2622", padding: "12px 14px", minWidth: 0}},
+    h("div", {style: {fontFamily: MONO, fontSize: 9, letterSpacing: 1.6, color: "#6B6560", textTransform: "uppercase"}}, k),
+    h("div", {style: {fontFamily: SANS, fontSize: isMobile ? 20 : 24, fontWeight: 600, color: col || "#F2EDE6", fontVariantNumeric: "tabular-nums", marginTop: 4}}, v),
+    sub ? h("div", {style: {fontFamily: SANS, fontSize: 10, color: "#8A8278", marginTop: 2}}, sub) : null);
+  const top = pf.holdings.reduce((m, x) => Math.max(m, x.weight || 0), 0);
+  const tiles = live ? [
+    tile("Value", pf.nav.toFixed(2), "started at " + pf.inception.value + " on " + fmtD(pf.inception.date)),
+    tile("Total return", sign(pf.totalReturnPct), "dividends included", tone(pf.totalReturnPct)),
+    tile("Last day", pf.dayChangePct == null ? "—" : sign(pf.dayChangePct), "close " + fmtD(pf.asOf), tone(pf.dayChangePct || 0)),
+    tile("Dividends", ((pf.dividends && pf.dividends.totalCash) || 0).toFixed(2), pf.dividends && pf.dividends.status === "ok" ? "index points received" : "feed " + ((pf.dividends && pf.dividends.status) || "not checked"))
+  ] : [
+    tile("Starts", fmtD(pf.inception.date), "at a value of " + pf.inception.value),
+    tile("Holdings", String(pf.holdings.length), "largest " + (top * 100).toFixed(1) + "%"),
+    tile("Eligible", pf.eligible + " of " + pf.universe, "companies that pass the filters"),
+    tile("Scored at", fmtD(pf.asOf), "closing prices")
+  ];
+  // value line
+  let chart = null;
+  if (live && hist && hist.length >= 2) {
+    const W = 600, H = 150, navs = hist.map(e => e.nav), lo = Math.min(...navs, pf.inception.value), hi = Math.max(...navs, pf.inception.value), span = (hi - lo) || 1;
+    const X = i => 4 + i * (W - 8) / (hist.length - 1), Y = v => 10 + (H - 20) * (1 - (v - lo) / span);
+    chart = h("div", {style: {border: "1px solid #2A2622", padding: "10px 12px 6px", marginTop: 12}},
+      h("div", {style: {display: "flex", flexDirection: isMobile ? "column" : "row", gap: 2, justifyContent: "space-between", fontFamily: MONO, fontSize: 9, color: "#6B6560", letterSpacing: 1.2}},
+        h("span", null, "VALUE · HIGH " + hi.toFixed(2) + " · LOW " + lo.toFixed(2)), h("span", null, fmtD(hist[0].date) + " → " + fmtD(hist[hist.length - 1].date))),
+      h("svg", {viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", style: {width: "100%", height: isMobile ? 110 : 150, display: "block", marginTop: 6}},
+        h("line", {x1: 0, x2: W, y1: Y(pf.inception.value), y2: Y(pf.inception.value), stroke: "#4A453F", strokeWidth: 1, strokeDasharray: "3 4", vectorEffect: "non-scaling-stroke"}),
+        h("polyline", {points: hist.map((e, i) => X(i).toFixed(1) + "," + Y(e.nav).toFixed(1)).join(" "), fill: "none", stroke: "#C4A35A", strokeWidth: 1.6, vectorEffect: "non-scaling-stroke"})),
+      h("div", {style: {fontFamily: SANS, fontSize: 10, color: "#6B6560", paddingTop: 4}}, "Dashed line = starting value (" + pf.inception.value + ")."));
+  }
+  const note = (k, body) => h("div", {key: k, style: {fontFamily: SANS, fontSize: 12, color: "#B8B0A4", lineHeight: 1.5, padding: "3px 0"}}, body);
+  const names = a => a.join(", ");
+  const moves = [];
+  if (!live) moves.push(note("pv", "Preview only. Tracking starts at the " + fmtD(pf.inception.date) + " close at a value of " + pf.inception.value + ". This is the list the rules pick from the " + fmtD(pf.asOf) + " close; the starting list is set from the last close before the start date, so it can differ."));
+  if (live && pf.changes) {
+    const c = pf.changes, parts = [];
+    if (c.added.length) parts.push("added " + names(c.added));
+    if (c.dropped.length) parts.push("dropped " + names(c.dropped));
+    if (c.resized.length) parts.push(c.resized.length + " resized");
+    moves.push(note("ch", "At the " + fmtD(c.date) + " close: " + (parts.length ? parts.join(" · ") : "no trades") + "."));
+  }
+  if (live && pf.pending) {
+    const p = pf.pending, parts = [];
+    if (p.adds && p.adds.length) parts.push("add " + names(p.adds));
+    if (p.drops && p.drops.length) parts.push("drop " + names(p.drops));
+    moves.push(note("pd", "Planned for the next close: " + (parts.length ? parts.join(" · ") : "no names change") + "."));
+  }
+  (pf.flags || []).forEach((f, i) => moves.push(note("f" + i, "Note: " + f)));
+  // holdings
+  const cols = isMobile
+    ? [["#", "9%", "left"], ["Ticker", "25%", "left"], ["Score", "17%", "right"], ["Weight", live ? "24%" : "49%", "right"]].concat(live ? [["Return", "25%", "right"]] : [])
+    : [["#", "4%", "left"], ["Ticker", "9%", "left"], ["Company", "29%", "left"], ["Score", "8%", "right"], ["Rank", "7%", "right"], ["Weight", "23%", "right"]].concat(live ? [["Return", "10%", "right"], ["Held since", "10%", "right"]] : [["Price", "10%", "right"], ["", "10%", "right"]]);
+  const cell = (i, body, extra) => h("div", {key: i, style: {width: cols[i][1], textAlign: cols[i][2], padding: "7px 6px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: SANS, fontSize: 12, fontVariantNumeric: "tabular-nums", color: "#F2EDE6", ...(extra || {})}}, body);
+  const weightCell = (i, w) => cell(i, h("div", {style: {display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8}},
+    h("div", {style: {flex: 1, height: 3, background: "#1C1917", minWidth: 20}}, h("div", {style: {width: (top ? w / top * 100 : 0) + "%", height: 3, background: "#C4A35A"}})),
+    h("span", {style: {minWidth: 40, textAlign: "right"}}, (w * 100).toFixed(1) + "%")));
+  const rows = pf.holdings.map((x, n) => {
+    const c = [];
+    let i = 0;
+    c.push(cell(i++, String(n + 1), {color: "#6B6560"}));
+    c.push(cell(i++, x.t, {color: "#C4A35A", fontWeight: 600}));
+    if (!isMobile) c.push(cell(i++, x.name, {color: "#B8B0A4"}));
+    c.push(cell(i++, x.score == null ? "—" : x.score.toFixed(1)));
+    if (!isMobile) c.push(cell(i++, x.rank == null ? "—" : "#" + x.rank, {color: "#8A8278"}));
+    c.push(weightCell(i++, x.weight || 0));
+    if (live) {
+      c.push(cell(i++, x.retPct == null ? "—" : sign(x.retPct, 1), {color: tone(x.retPct || 0)}));
+      if (!isMobile) c.push(cell(i++, fmtD(x.entryDate), {color: "#8A8278"}));
+    } else if (!isMobile) {
+      c.push(cell(i++, x.price == null ? "—" : "$" + x.price.toFixed(2), {color: "#8A8278"}));
+      c.push(cell(i++, ""));
+    }
+    return h("div", {key: x.t, style: {display: "flex", alignItems: "center", borderBottom: "1px solid #1C1917"}}, c);
+  });
+  const head = h("div", {style: {display: "flex", borderBottom: "1px solid #2A2622"}}, cols.map((c, i) => h("div", {key: i, style: {width: c[1], textAlign: c[2], padding: "6px", fontFamily: MONO, fontSize: 9, letterSpacing: 1.4, color: "#6B6560", textTransform: "uppercase"}}, c[0])));
+  const ex = pf.excluded ? Object.entries(pf.excluded).map(([k, v]) => v + " " + k).join(", ") : "";
+  const method = [
+    "How it works. The " + R.size + " companies with the highest Score, calculated at the base-case commodity prices (the sliders' starting values). Moving the sliders changes the table but not this portfolio.",
+    "Weights. The #" + R.size + " score gets " + R.baseUnits + " units and every score point above it adds " + R.unitsPerPoint + ".",
+    "Timing. Scores from one close set the list; the trades are booked at the next close. A holding stays until it ranks below " + R.bufferRank + "; any company ranked " + R.autoInRank + " or better always enters; a position that would change by less than " + R.minTradePct + " percentage points is left alone.",
+    "Left out. Hand-set or stale prices, no growth figure or management grade, negative free cash flow, and net debt above " + R.maxNetDebtToMcap + "× the market value of the equity" + (ex ? " (now: " + ex + ")" : "") + "." + (pf.navPillar ? " Companies with no reserve-life figure are also left out." : ""),
+    "Return. " + (live ? "Value" : "Value will be") + " measured from " + (pf.inception.value) + ". Cash dividends are counted in full on the ex-dividend date, before any withholding tax, and reinvested; dividends not paid in US dollars are not counted. No trading costs or taxes.",
+    "A hypothetical model for research. Not investment advice, and not a record of real trades."
+  ];
+  return h("div", {className: "fade-in", style: {padding: pad}},
+    label("Model Portfolio" + (live ? " · close " + fmtD(pf.asOf) : " · preview")),
+    h("div", {style: {display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "1fr 1fr 1fr 1fr", gap: isMobile ? 8 : 12}}, tiles),
+    chart,
+    h("div", {style: {padding: "12px 0 4px"}}, moves),
+    label("Holdings"),
+    h("div", null, head, rows),
+    label("Method"),
+    h("div", {style: {maxWidth: 860}}, method.map((m, i) => h("div", {key: i, style: {fontFamily: SANS, fontSize: 11, color: "#8A8278", lineHeight: 1.55, padding: "2px 0"}}, m))));
+}
 function App() {
   const [goldPx, setGoldPx] = useState(3625);
   const [silverPx, setSilverPx] = useState(42);
@@ -2686,6 +2849,15 @@ function App() {
     });
     return () => { on = false; };
   }, []);
+  // Model portfolio (portfolio.json + history, written by the daily job)
+  const [pfData, setPfData] = useState({pf: null, hist: [], loaded: false});
+  useEffect(() => {
+    let on = true;
+    loadPortfolioFiles().then(d => { if (on) setPfData({...d, loaded: true}); }).catch(() => { if (on) setPfData({pf: null, hist: [], loaded: true}); });
+    return () => { on = false; };
+  }, []);
+  const pfHeld = useMemo(() => new Set(pfData.pf && pfData.pf.holdings ? pfData.pf.holdings.map(x => x.t) : []), [pfData]);
+  const pfMark = t => pfHeld.has(t) ? /*#__PURE__*/React.createElement("span", {title: "In the model portfolio", style: {color: "#C4A35A", fontSize: 8, marginLeft: 4, verticalAlign: "middle"}}, "◆") : null;
   const fetchAbortRef = useRef(null);
   const fetchAllPrices = useCallback(async key => {
     if (!key) return;
@@ -3971,7 +4143,19 @@ function App() {
       ...S.viewBtn,
       ...(view === "heatmap" ? S.viewActive : {})
     }
-  }, "◫ HEATMAP"))), view === "table" ? /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  }, "◫ HEATMAP"), /*#__PURE__*/React.createElement("button", {
+    className: "tab-btn",
+    onClick: () => setView("portfolio"),
+    style: {
+      ...S.viewBtn,
+      ...(view === "portfolio" ? S.viewActive : {})
+    }
+  }, "◆ PORTFOLIO"))), view === "portfolio" ? /*#__PURE__*/React.createElement(PortfolioView, {
+    pf: pfData.pf,
+    hist: pfData.hist,
+    loaded: pfData.loaded,
+    isMobile
+  }) : view === "table" ? /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "table-wrap fade-in",
     style: S.tableWrap
   }, /*#__PURE__*/React.createElement("div", {
@@ -4227,7 +4411,7 @@ function App() {
         y: e.clientY
       } : t),
       onMouseLeave: () => setChartTip(null)
-    }, co.ticker), /*#__PURE__*/React.createElement("span", {
+    }, co.ticker, pfMark(co.ticker)), /*#__PURE__*/React.createElement("span", {
       style: {
         ...S.badge,
         color: tag.color,
@@ -4487,7 +4671,7 @@ function App() {
         y: e.clientY
       } : t),
       onMouseLeave: () => setChartTip(null)
-    }, co.ticker), /*#__PURE__*/React.createElement("div", {
+    }, co.ticker, pfMark(co.ticker)), /*#__PURE__*/React.createElement("div", {
       style: {
         ...S.td,
         width: "18%",
@@ -5433,6 +5617,7 @@ const styles = {
   },
   viewTabs: {
     display: "flex",
+    flexShrink: 0,
     gap: 8
   },
   viewBtn: {
@@ -5445,6 +5630,7 @@ const styles = {
     fontSize: 10,
     letterSpacing: 1.6,
     fontWeight: 600,
+    whiteSpace: "nowrap",
     textTransform: "uppercase"
   },
   viewActive: {

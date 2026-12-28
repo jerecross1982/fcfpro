@@ -1,0 +1,12 @@
+{
+ "_comment": "Model portfolio rules, read by scripts/update_portfolio.js. Weights: the stock ranked #size gets baseUnits; every score point above it adds unitsPerPoint. A holding is kept while it ranks at or above bufferRank; any stock ranked at or above autoInRank always enters. Positions whose weight would change by less than minTradePct (percentage points) are left alone. maxNetDebtToMcap = net debt / market value of equity.",
+ "inceptionDate": "2026-12-31",
+ "startValue": 100,
+ "size": 25,
+ "autoInRank": 15,
+ "bufferRank": 35,
+ "baseUnits": 100,
+ "unitsPerPoint": 10,
+ "minTradePct": 0.5,
+ "maxNetDebtToMcap": 2.5
+}

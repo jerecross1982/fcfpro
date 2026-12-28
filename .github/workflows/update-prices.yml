@@ -23,9 +23,21 @@ jobs:
         env:
           MASSIVE_KEY: ${{ secrets.MASSIVE_KEY }}
         run: node scripts/update_prices.js
-      - name: Commit prices.json if it changed
+      - name: Update model portfolio
+        id: portfolio
+        continue-on-error: true   # a portfolio problem must never block the price update
+        env:
+          MASSIVE_KEY: ${{ secrets.MASSIVE_KEY }}
+        run: node scripts/update_portfolio.js
+      - name: Commit prices and portfolio if they changed
         run: |
           git config user.name "price-bot"
           git config user.email "price-bot@users.noreply.github.com"
           git add prices.json
-          if git diff --cached --quiet; then echo "No price changes"; else git commit -m "Update prices ($(date -u +%F))" && git push; fi
+          if [ "${{ steps.portfolio.outcome }}" = "success" ]; then git add portfolio.json portfolio-history.json 2>/dev/null || git add portfolio.json; fi
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Update prices and portfolio ($(date -u +%F))" && git push; fi
+      - name: Report a portfolio failure
+        if: steps.portfolio.outcome == 'failure'
+        run: |
+          echo "Prices were updated, but the model portfolio step failed - read its log above."
+          exit 1
