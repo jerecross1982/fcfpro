@@ -242,13 +242,13 @@ function sustCapexM(co) {
   return Math.min(cap, da);
 }
 function calcFCFps(co, {
-  goldPx = 4800,
-  silverPx = 55,
-  copperPx = 4,
-  uraniumPx = 75,
-  lithiumPx = 15000,
-  oilPx = 75,
-  gasPx = 3.0,
+  goldPx = 3625,
+  silverPx = 42,
+  copperPx = 5.45,
+  uraniumPx = 90,
+  lithiumPx = 13000,
+  oilPx = 81,
+  gasPx = 3.4,
   ...pxRest
 } = {}) {
   const pxAll = {goldPx, silverPx, copperPx, uraniumPx, lithiumPx, oilPx, gasPx, ...pxRest};
@@ -326,13 +326,13 @@ function calcFCFps(co, {
 // Returns full breakdown for tooltip display
 function calcBreakdown(co, pxBundle) {
   const {
-    goldPx = 4800,
-    silverPx = 55,
-    copperPx = 4,
-    uraniumPx = 75,
-    lithiumPx = 15000,
-    oilPx = 75,
-    gasPx = 3.0,
+    goldPx = 3625,
+    silverPx = 42,
+    copperPx = 5.45,
+    uraniumPx = 90,
+    lithiumPx = 13000,
+    oilPx = 81,
+    gasPx = 3.4,
     ...pxRest
   } = pxBundle || {};
   const pxAll = {goldPx, silverPx, copperPx, uraniumPx, lithiumPx, oilPx, gasPx, ...pxRest};
@@ -614,13 +614,13 @@ function commodityTag(co) {
 
 // Revenue-weighted production mix at model prices (for Type column)
 function productionMix(co, px = {}) {
-  const goldPx = px.goldPx ?? 5000,
-    silverPx = px.silverPx ?? 75,
-    copperPx = px.copperPx ?? 5;
-  const uraniumPx = px.uraniumPx ?? 75,
-    lithiumPx = px.lithiumPx ?? 15000;
-  const oilPx = px.oilPx ?? 75,
-    gasPx = px.gasPx ?? 3;
+  const goldPx = px.goldPx ?? 3625,
+    silverPx = px.silverPx ?? 42,
+    copperPx = px.copperPx ?? 5.45;
+  const uraniumPx = px.uraniumPx ?? 90,
+    lithiumPx = px.lithiumPx ?? 13000;
+  const oilPx = px.oilPx ?? 81,
+    gasPx = px.gasPx ?? 3.4;
   const parts = []; // { label, rev }
 
   const push = (label, rev) => {
@@ -739,11 +739,11 @@ function prodLines(co) {
 }
 
 // ─── PRICE TICKS (for heatmaps) ───────────────────────────────────────────────
-const GOLD_TICKS = [2500, 3500, 4500, 5500, 6500, 8000, 10000];
-const SILVER_TICKS = [30, 40, 55, 70, 90, 110, 150];
-const COPPER_TICKS = [3, 4, 5, 6, 7, 8, 10, 12, 15]; // $/lb
+const GOLD_TICKS = [2500, 3000, 3500, 4000, 4500, 5500, 7000];
+const SILVER_TICKS = [25, 35, 45, 55, 70, 90, 120];
+const COPPER_TICKS = [3, 4, 5, 6, 7, 8, 10]; // $/lb
 const URANIUM_TICKS = [40, 55, 70, 85, 100, 130, 160, 200]; // $/lb U₃O₈
-const LITHIUM_TICKS = [10000, 15000, 20000, 25000, 30000, 40000, 50000, 60000]; // $/t LCE
+const LITHIUM_TICKS = [8000, 10000, 13000, 16000, 20000, 30000, 40000, 60000]; // $/t LCE
 const OIL_TICKS = [50, 60, 70, 80, 90, 100, 115]; // $/bbl WTI
 const GAS_TICKS = [2.5, 3.0, 3.5, 4.0, 4.5, 5.0]; // $/Mcf HH
 
@@ -2593,13 +2593,13 @@ function FCFTooltip({
   }, d.pfcf))));
 }
 function App() {
-  const [goldPx, setGoldPx] = useState(5000);
-  const [silverPx, setSilverPx] = useState(75);
-  const [copperPx, setCopperPx] = useState(5.00);
-  const [uraniumPx, setUraniumPx] = useState(75);
-  const [lithiumPx, setLithiumPx] = useState(15000);
-  const [oilPx, setOilPx] = useState(75);
-  const [gasPx, setGasPx] = useState(3.00);
+  const [goldPx, setGoldPx] = useState(3625);
+  const [silverPx, setSilverPx] = useState(42);
+  const [copperPx, setCopperPx] = useState(5.45);
+  const [uraniumPx, setUraniumPx] = useState(90);
+  const [lithiumPx, setLithiumPx] = useState(13000);
+  const [oilPx, setOilPx] = useState(81);
+  const [gasPx, setGasPx] = useState(3.40);
   const [extraPx, setExtraPx] = useState(() => ({...BULK_PX_DEFAULT}));
   const [activeETF, setActiveETF] = useState("All");
   const [view, setView] = useState("table");
@@ -3212,37 +3212,37 @@ function App() {
       unitGhost: "USD/OZ",
       color: "#C4A35A",
       value: goldPx,
-      min: 2500,
-      max: 10000,
-      step: 50,
+      min: 2000,
+      max: 7000,
+      step: 25,
       onChange: setGoldPx,
       formatVal: v => "$" + v.toLocaleString() + "/oz",
-      prefix: "$2,500",
-      suffix: "$10,000"
+      prefix: "$2,000",
+      suffix: "$7,000"
     }), /*#__PURE__*/React.createElement(SliderCard, {
       label: "Silver Price",
       unitGhost: "USD/OZ",
       color: "#9A9590",
       value: silverPx,
-      min: 30,
-      max: 150,
+      min: 20,
+      max: 125,
       step: 1,
       onChange: setSilverPx,
       formatVal: v => "$" + v + "/oz",
-      prefix: "$30",
-      suffix: "$150"
+      prefix: "$20",
+      suffix: "$125"
     }), /*#__PURE__*/React.createElement(SliderCard, {
       label: "Copper Price",
       unitGhost: "USD/LB",
       color: "#B8734A",
       value: copperPx,
       min: 3,
-      max: 15,
-      step: 0.25,
+      max: 10,
+      step: 0.05,
       onChange: setCopperPx,
       formatVal: v => "$" + v.toFixed(2) + "/lb",
       prefix: "$3.00/lb",
-      suffix: "$15.00/lb"
+      suffix: "$10.00/lb"
     }), /*#__PURE__*/React.createElement(SliderCard, {
       label: "Uranium (U₃O₈)",
       unitGhost: "USD/LB",
@@ -3260,25 +3260,25 @@ function App() {
       unitGhost: "USD/T",
       color: "#7A6B6E",
       value: lithiumPx,
-      min: 10000,
+      min: 8000,
       max: 60000,
-      step: 1000,
+      step: 500,
       onChange: setLithiumPx,
-      formatVal: v => "$" + (v / 1000).toFixed(0) + "k/t",
-      prefix: "$10k/t",
+      formatVal: v => "$" + (v / 1000).toFixed(v % 1000 ? 1 : 0) + "k/t",
+      prefix: "$8k/t",
       suffix: "$60k/t"
     }), /*#__PURE__*/React.createElement(SliderCard, {
       label: "Oil Price (WTI)",
       unitGhost: "USD/BBL",
       color: "#C4924A",
       value: oilPx,
-      min: 50,
-      max: 100,
-      step: 5,
+      min: 40,
+      max: 130,
+      step: 1,
       onChange: setOilPx,
       formatVal: v => "$" + v + "/bbl",
-      prefix: "$50/bbl",
-      suffix: "$100/bbl"
+      prefix: "$40/bbl",
+      suffix: "$130/bbl"
     }), /*#__PURE__*/React.createElement(SliderCard, {
       label: "Nat Gas (Henry Hub)",
       unitGhost: "USD/MCF",
@@ -3286,7 +3286,7 @@ function App() {
       value: gasPx,
       min: 2.5,
       max: 5.0,
-      step: 0.25,
+      step: 0.05,
       onChange: setGasPx,
       formatVal: v => "$" + v.toFixed(2) + "/Mcf",
       prefix: "$2.50/Mcf",
